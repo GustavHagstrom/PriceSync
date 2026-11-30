@@ -8,11 +8,11 @@ namespace PriceSync.Modules.PricePublication.Features.Create;
 internal static class CreateEndpoint
 {
     internal static async Task<IResult> HandleAsync(
-        CreateRequest request, 
+        CreateRequest request,
         ICurrentPerson person,
-        ICurrentOrganization organization, 
-        IOrganizationAuthorizer authorizer, 
-        IOrganizationStatusReader statusReader, 
+        ICurrentOrganization organization,
+        IOrganizationAuthorizer authorizer,
+        IOrganizationStatusReader statusReader,
         PricePublicationDbContext dbContext,
         CancellationToken cancellationToken)
     {

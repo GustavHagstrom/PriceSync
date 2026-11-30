@@ -9,10 +9,10 @@ namespace PriceSync.Modules.PricePublication.Features.Get;
 internal static class GetEndpoint
 {
     internal static async Task<IResult> HandleAsync(
-        Guid priceListId, 
+        Guid priceListId,
         ICurrentPerson person,
-        ICurrentOrganization organization, 
-        IOrganizationAuthorizer authorizer, 
+        ICurrentOrganization organization,
+        IOrganizationAuthorizer authorizer,
         PricePublicationDbContext dbContext,
         CancellationToken cancellationToken)
     {

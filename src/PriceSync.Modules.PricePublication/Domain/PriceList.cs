@@ -43,12 +43,12 @@ internal sealed class PriceList
             throw new ArgumentException("Market cannot contain a NUL character.", nameof(market));
         return new PriceList
         {
-            Id = PriceListId.Create(), 
-            OwnerOrganizationId = owner, 
-            Name = displayName, 
+            Id = PriceListId.Create(),
+            OwnerOrganizationId = owner,
+            Name = displayName,
             Type = type,
-            Currency = currency, 
-            Market = market.Trim(), 
+            Currency = currency,
+            Market = market.Trim(),
             CustomerOrganizationId = customer,
         };
     }

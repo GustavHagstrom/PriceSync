@@ -53,7 +53,7 @@ public static class Endpoints
             Features.WithdrawVersion.WithdrawVersionEndpoint.HandleAsync)
             .WithName("WithdrawAgreementVersion")
             .WithSummary("Withdraw an agreement version")
-            .WithDescription("The supplier withdraws a specific published version and can provide a reason. The version remains available in the agreement history.");
+            .WithDescription("The supplier withdraws a specific published version. A reason of 1–2,000 characters is required after trimming. The version remains available in the agreement history.");
         group.MapGet("/agreements/{agreementId:guid}", GetEndpoint.HandleAsync)
             .WithName("GetAgreement")
             .WithSummary("Get an agreement")
