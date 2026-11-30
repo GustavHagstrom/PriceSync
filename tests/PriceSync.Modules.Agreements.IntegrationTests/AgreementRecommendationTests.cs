@@ -1,11 +1,14 @@
+using System.Data.Common;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using PriceSync.Modules.Agreements.Persistence;
 using PriceSync.Modules.OrganizationAccess.Contracts;
 using PriceSync.Modules.OrganizationAccess.Domain;
 using PriceSync.Modules.TradingRelationships.Persistence;
@@ -14,6 +17,96 @@ namespace PriceSync.Modules.Agreements.IntegrationTests;
 
 public sealed partial class AgreementApiTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Recommendation_at_the_same_cutoff_is_stable_across_an_in_flight_write(bool withdraw)
+    {
+        var scope = await PublicationScope();
+        await using var app = scope.App;
+        using var supplier = scope.Client;
+        var first = await PublishSelectionTerms(supplier, scope.Agreement, scope.List);
+        var writeTime = TimeProvider.System.GetUtcNow().AddMinutes(1);
+        var clock = new RecommendationTestClock(writeTime);
+        var gate = new CommitGate(failWinner: false);
+        await using var writing = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(clock);
+            services.ConfigureDbContext<AgreementsDbContext>(options =>
+                options.AddInterceptors(gate));
+        }));
+        using var writer = writing.CreateClient();
+        var organization = supplier.DefaultRequestHeaders.GetValues("organization_id");
+        writer.DefaultRequestHeaders.Add("organization_id", organization);
+        var readGate = new RecommendationReadGate();
+        await using var reading = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.ConfigureDbContext<AgreementsDbContext>(options => options.AddInterceptors(readGate))));
+        using var reader = reading.CreateClient();
+        reader.DefaultRequestHeaders.Add("organization_id", organization);
+        var beforeWrite = writeTime.AddSeconds(-1);
+        var cutoff = writeTime.AddSeconds(1);
+
+        var request = Publication(scope.List);
+        request["expectedLatestVersionId"] = first.Id;
+        var pendingWrite = withdraw
+            ? writer.PostAsJsonAsync($"{first.Location}/withdraw", new { reason = "Superseded" })
+            : writer.PostAsJsonAsync($"{scope.Agreement}/versions", request);
+        Task<Guid?> pendingRead;
+        try
+        {
+            await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            pendingRead = At(cutoff);
+            await readGate.ReachedDatabase.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+        finally
+        {
+            gate.Release.TrySetResult();
+        }
+
+        using var written = await pendingWrite;
+        written.StatusCode.Should().Be(withdraw ? HttpStatusCode.OK : HttpStatusCode.Created);
+        Guid? expected = withdraw
+            ? null
+            : (await written.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        (await pendingRead).Should().Be(await At(cutoff));
+        (await At(cutoff.AddSeconds(1))).Should().Be(expected);
+        (await At(beforeWrite)).Should().Be(first.Id);
+
+        async Task<Guid?> At(DateTimeOffset time)
+        {
+            var encoded = Uri.EscapeDataString(time.ToString("O"));
+            var result = await reader.GetFromJsonAsync<JsonElement>(
+                $"{scope.Agreement}/recommendation?evaluatedDate=2026-10-28&knowledgeCutoff={encoded}");
+            var recommendation = result.GetProperty("recommendation");
+            return recommendation.ValueKind == JsonValueKind.Null ? null : recommendation.GetProperty("id").GetGuid();
+        }
+    }
+
+    private sealed class RecommendationReadGate : DbCommandInterceptor
+    {
+        internal TaskCompletionSource ReachedDatabase { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command,
+            CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FOR UPDATE", StringComparison.Ordinal))
+                ReachedDatabase.TrySetResult();
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+            DbDataReader result, CancellationToken cancellationToken = default)
+        {
+            // An unlocked implementation has already taken its snapshot once this SELECT has executed.
+            if (command.CommandText.Contains("ORDER BY", StringComparison.Ordinal) &&
+                command.CommandText.Contains("\"ValidFrom\"", StringComparison.Ordinal))
+                ReachedDatabase.TrySetResult();
+            return ValueTask.FromResult(result);
+        }
+    }
+
     [Fact]
     public async Task Recommendation_prefers_later_publication_time_over_ordinal_and_ignores_customer_choices()
     {

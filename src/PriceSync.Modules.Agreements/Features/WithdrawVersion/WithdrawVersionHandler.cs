@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using PriceSync.Modules.Agreements.Contracts;
@@ -31,6 +32,11 @@ internal sealed class WithdrawVersionHandler(AgreementsDbContext db, ICurrentPer
         var existing = await db.Withdrawals.AsNoTracking().SingleOrDefaultAsync(x => x.VersionId == versionId, cancellationToken);
         if (existing is not null) return Resolve(existing, reason);
 
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
+        // Coordinate with recommendation reads while allowing concurrent withdrawals.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT 1 FROM agreements.price_agreements WHERE "Id" = {agreementId.Value} FOR KEY SHARE
+            """, cancellationToken);
         var now = clock.GetUtcNow();
         var withdrawal = new AgreementVersionWithdrawal(versionId, reason, person.PersonId,
             new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero));
@@ -46,6 +52,7 @@ internal sealed class WithdrawVersionHandler(AgreementsDbContext db, ICurrentPer
             existing = await db.Withdrawals.AsNoTracking().SingleAsync(x => x.VersionId == versionId, cancellationToken);
             return Resolve(existing, reason);
         }
+        await transaction.CommitAsync(cancellationToken);
         return Resolve(withdrawal, reason);
     }
 
