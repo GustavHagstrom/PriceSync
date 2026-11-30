@@ -17,7 +17,7 @@ internal sealed class RecommendationValidator(TimeProvider clock)
             errors["evaluatedDate"] = ["Use a date in yyyy-MM-dd format."];
         if (knowledgeCutoff is not null && !AgreementTimestamp.TryParse(knowledgeCutoff, out cutoff))
             errors["knowledgeCutoff"] = ["Use an ISO 8601 timestamp with an explicit offset."];
-        query = new(agreementId, date, cutoff.ToUniversalTime());
+        query = new(agreementId, date, cutoff.ToUniversalTime(), cutoff <= now);
         return errors;
     }
 }

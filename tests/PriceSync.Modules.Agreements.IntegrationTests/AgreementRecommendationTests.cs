@@ -18,6 +18,57 @@ namespace PriceSync.Modules.Agreements.IntegrationTests;
 public sealed partial class AgreementApiTests
 {
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Answered_cutoff_is_stable_when_later_write_uses_an_equal_or_earlier_timestamp(
+        bool withdraw, bool clockMovesBackwards)
+    {
+        var scope = await PublicationScope();
+        await using var app = scope.App;
+        using var supplier = scope.Client;
+        var first = await PublishSelectionTerms(supplier, scope.Agreement, scope.List);
+        var cutoff = TimeProvider.System.GetUtcNow().AddMinutes(1);
+        cutoff = cutoff.AddTicks(-(cutoff.UtcTicks % 10));
+        var clock = new RecommendationTestClock(cutoff);
+        await using var timed = app.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(clock);
+        }));
+        using var client = timed.CreateClient();
+        client.DefaultRequestHeaders.Add("organization_id", supplier.DefaultRequestHeaders.GetValues("organization_id"));
+        (await At(cutoff.AddDays(1))).Should().Be(first.Id);
+        (await At(cutoff)).Should().Be(first.Id);
+
+        clock.Now = clockMovesBackwards ? cutoff.AddSeconds(-1) : cutoff.AddTicks(9);
+        var request = Publication(scope.List);
+        request["expectedLatestVersionId"] = first.Id;
+        request["validFrom"] = "2026-10-28";
+        using var written = withdraw
+            ? await client.PostAsJsonAsync($"{first.Location}/withdraw", new { reason = "Superseded" })
+            : await client.PostAsJsonAsync($"{scope.Agreement}/versions", request);
+        written.StatusCode.Should().Be(withdraw ? HttpStatusCode.OK : HttpStatusCode.Created);
+        var body = await written.Content.ReadFromJsonAsync<JsonElement>();
+        var timestamp = body.GetProperty(withdraw ? "withdrawnAt" : "publishedAt").GetDateTimeOffset();
+        timestamp.Should().Be(clockMovesBackwards ? cutoff.AddSeconds(-1) : cutoff);
+
+        clock.Now = cutoff.AddSeconds(1);
+        (await At(cutoff)).Should().Be(first.Id);
+        (await At(clock.Now)).Should().Be(withdraw ? (Guid?)null : body.GetProperty("id").GetGuid());
+
+        async Task<Guid?> At(DateTimeOffset time)
+        {
+            var encoded = Uri.EscapeDataString(time.ToString("O"));
+            var result = await client.GetFromJsonAsync<JsonElement>(
+                $"{scope.Agreement}/recommendation?evaluatedDate=2026-10-28&knowledgeCutoff={encoded}");
+            var recommendation = result.GetProperty("recommendation");
+            return recommendation.ValueKind == JsonValueKind.Null ? null : recommendation.GetProperty("id").GetGuid();
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task Recommendation_at_the_same_cutoff_is_stable_across_an_in_flight_write(bool withdraw)

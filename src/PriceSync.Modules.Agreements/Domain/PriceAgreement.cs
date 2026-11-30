@@ -12,6 +12,7 @@ internal sealed class PriceAgreement
     public DateTimeOffset CreatedAt { get; private set; }
     public AgreementVersionId? LatestVersionId { get; private set; }
     public long LatestOrdinal { get; private set; }
+    public DateTimeOffset? LatestObservedRecommendationCutoff { get; private set; }
 
     internal void Publish(PriceAgreementVersion version)
     {

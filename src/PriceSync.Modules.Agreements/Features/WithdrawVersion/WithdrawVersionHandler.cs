@@ -34,12 +34,15 @@ internal sealed class WithdrawVersionHandler(AgreementsDbContext db, ICurrentPer
 
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken);
         // Coordinate with recommendation reads while allowing concurrent withdrawals.
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            SELECT 1 FROM agreements.price_agreements WHERE "Id" = {agreementId.Value} FOR KEY SHARE
-            """, cancellationToken);
+        var agreement = await db.PriceAgreements.FromSqlInterpolated($"""
+            SELECT * FROM agreements.price_agreements WHERE "Id" = {agreementId.Value} FOR KEY SHARE
+            """).AsNoTracking().SingleAsync(cancellationToken);
         var now = clock.GetUtcNow();
         var withdrawal = new AgreementVersionWithdrawal(versionId, reason, person.PersonId,
-            new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero));
+            new DateTimeOffset(now.UtcTicks - now.UtcTicks % 10, TimeSpan.Zero))
+        {
+            PriorRecommendationCutoff = agreement.LatestObservedRecommendationCutoff,
+        };
         db.Withdrawals.Add(withdrawal);
         try
         {

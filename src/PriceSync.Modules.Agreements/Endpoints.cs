@@ -72,7 +72,7 @@ public static class Endpoints
             Features.Recommendation.RecommendationEndpoint.HandleAsync)
             .WithName("GetAgreementRecommendation")
             .WithSummary("Get the recommended agreement version")
-            .WithDescription("Uses `evaluatedDate` to check validity and `knowledgeCutoff` to determine which publications and withdrawals were known. The recommendation is `null` when no version qualifies.");
+            .WithDescription("Uses `evaluatedDate` to check validity and `knowledgeCutoff` to determine which publications and withdrawals were known. Future cutoffs are provisional. The recommendation is `null` when no version qualifies.");
         group.MapGet("/agreements/{agreementId:guid}/versions", ListVersionsEndpoint.HandleAsync)
             .WithName("ListAgreementVersions")
             .WithSummary("List versions of an agreement")

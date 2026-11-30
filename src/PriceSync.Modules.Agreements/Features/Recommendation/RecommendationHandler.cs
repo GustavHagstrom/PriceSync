@@ -34,14 +34,28 @@ internal sealed class RecommendationHandler(AgreementsDbContext db, AgreementVer
             """, cancellationToken);
         var version = await db.Versions.AsNoTracking()
             .Where(x => x.AgreementId == id && x.PublishedAt <= query.KnowledgeCutoff
+                && (x.PriorRecommendationCutoff == null || x.PriorRecommendationCutoff < query.KnowledgeCutoff)
                 && x.ValidFrom <= query.EvaluatedDate && (x.ValidTo == null || x.ValidTo >= query.EvaluatedDate)
-                && !db.Withdrawals.Any(w => w.VersionId == x.Id && w.WithdrawnAt <= query.KnowledgeCutoff))
+                && !db.Withdrawals.Any(w => w.VersionId == x.Id && w.WithdrawnAt <= query.KnowledgeCutoff
+                    && (w.PriorRecommendationCutoff == null || w.PriorRecommendationCutoff < query.KnowledgeCutoff)))
             .OrderByDescending(x => x.ValidFrom).ThenByDescending(x => x.PublishedAt).ThenByDescending(x => x.Ordinal)
             .FirstOrDefaultAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
 
-        if (version is null) return new RecommendationResult.Success(null);
-        var facts = await reader.ReadFactsAsync(version, cancellationToken);
-        return new RecommendationResult.Success(VersionResponse.From(facts with { Withdrawal = null }, query.EvaluatedDate));
+        if (query.IsHistorical)
+        {
+            // Future cutoffs are provisional and cannot delay visibility of later writes.
+            await db.PriceAgreements
+                .Where(x => x.Id == id && (x.LatestObservedRecommendationCutoff == null ||
+                    x.LatestObservedRecommendationCutoff < query.KnowledgeCutoff))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.LatestObservedRecommendationCutoff,
+                    query.KnowledgeCutoff), cancellationToken);
+        }
+
+        var facts = version is null ? null : await reader.ReadFactsAsync(version, cancellationToken);
+        var recommendation = facts is null
+            ? null
+            : VersionResponse.From(facts with { Withdrawal = null }, query.EvaluatedDate);
+        await transaction.CommitAsync(cancellationToken);
+        return new RecommendationResult.Success(recommendation);
     }
 }

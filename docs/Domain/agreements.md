@@ -32,6 +32,8 @@ Overlapping validity intervals are allowed. Among non-withdrawn published versio
 
 Recommendation can also be evaluated historically as-of a point in time. Later publication or withdrawal does not rewrite what was recommended before those facts existed.
 
+Once a recommendation has been returned for a present or past knowledge cutoff, later publications and withdrawals cannot change the result at that cutoff, even if they receive the same or an earlier recorded timestamp. The guarantee applies to all evaluated business dates for that agreement. Future cutoffs are provisional.
+
 A published Agreement Version is immutable including its validity dates. Correcting validity or commercial terms therefore requires a new version.
 
 A Supplier may permanently withdraw a published Agreement Version with a required human-readable `WithdrawalReason`. Withdrawal is a separate immutable Supplier fact; it does not mutate the published version. A withdrawn version is excluded from current recommendations and should produce a strong warning when used, but it remains available for Customer acceptance, activation/reactivation, projection, and retrieval. Withdrawal is permanent; restoring the same version to Published is not supported.

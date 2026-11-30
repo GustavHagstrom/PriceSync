@@ -90,6 +90,9 @@ namespace PriceSync.Modules.Agreements.Persistence.Migrations
                     b.Property<Guid>("VersionId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("PriorRecommendationCutoff")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(2000)
@@ -171,6 +174,9 @@ namespace PriceSync.Modules.Agreements.Persistence.Migrations
                     b.Property<Guid>("CreatedByPersonId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("LatestObservedRecommendationCutoff")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("LatestOrdinal")
                         .HasColumnType("bigint");
 
@@ -220,6 +226,9 @@ namespace PriceSync.Modules.Agreements.Persistence.Migrations
 
                     b.Property<bool>("PreservePriceQuantityAndUnitOfMeasure")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("PriorRecommendationCutoff")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset>("PublishedAt")
                         .HasColumnType("timestamp with time zone");
