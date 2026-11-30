@@ -20,6 +20,8 @@ internal sealed class PriceList
     {
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 200)
             throw new ArgumentException("Name must contain 1–200 characters.", nameof(name));
+        if (name.Contains('\0'))
+            throw new ArgumentException("Name cannot contain a NUL character.", nameof(name));
         return name.Trim();
     }
 
@@ -37,6 +39,8 @@ internal sealed class PriceList
             throw new ArgumentException("Currency must be a three-letter uppercase code.", nameof(currency));
         if (string.IsNullOrWhiteSpace(market) || market.Trim().Length > 100)
             throw new ArgumentException("Market must contain 1–100 characters.", nameof(market));
+        if (market.Contains('\0'))
+            throw new ArgumentException("Market cannot contain a NUL character.", nameof(market));
         return new PriceList
         {
             Id = PriceListId.Create(), 

@@ -47,6 +47,34 @@ public sealed class PriceListApiTests(PostgreSqlFixture fixture) : IAsyncLifetim
     };
 
     [Theory]
+    [InlineData("name")]
+    [InlineData("market")]
+    public async Task Create_rejects_NUL_in_display_fields_without_saving_a_list(string field)
+    {
+        var person = new PersonId(Guid.CreateVersion7());
+        var supplier = await SeedOrganization(person);
+        await using var application = new ApiApplication(fixture.ConnectionString, person);
+        using var client = application.CreateClient();
+        client.DefaultRequestHeaders.Add("organization_id", supplier.ToString());
+        var request = new
+        {
+            name = field == "name" ? "General\0SEK" : "General SEK",
+            type = "general",
+            currency = "SEK",
+            market = field == "market" ? "Swe\0den" : "Sweden",
+        };
+
+        using var response = await client.PostAsJsonAsync("/api/v1/price-lists", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+        problem.GetProperty("code").GetString().Should().Be("validation_failed");
+        problem.GetProperty("errors").TryGetProperty(field, out _).Should().BeTrue();
+        await using var db = new PricePublicationDbContext(fixture.CreatePublicationOptions());
+        (await db.PriceLists.AnyAsync()).Should().BeFalse();
+    }
+
+    [Theory]
     [InlineData("member", 403, 200)]
     [InlineData("owner", 201, 200)]
     [InlineData("ended", 403, 403)]
