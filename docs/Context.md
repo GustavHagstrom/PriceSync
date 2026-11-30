@@ -109,7 +109,7 @@ The non-withdrawn published Price List Version whose validity covers the evaluat
 A permanent source-side fact that a published Price Agreement Version or Price List Version is no longer recommended. Withdrawal requires a human-readable reason, cannot be reversed, does not alter immutable version content, and does not prevent Customer activation, projection, or retrieval.
 
 **Customer Discount**:
-A customer-specific percentage reduction in a Price Agreement applied to a List Price. A general discount applies to one covered General Price List; a Supplier Price Group discount belongs to the Agreement Version and applies across its covered lists, replacing the general discount for matching articles. Discounts are never stacked.
+A customer-specific percentage reduction in a Price Agreement applied to a List Price. A general discount applies to one covered General Price List. A Supplier Price Group discount belongs to the Agreement Version and applies across its covered General Price Lists, replacing the general discount for matching articles. Discounts are never stacked.
 
 **Supplier Price Group**:
 A supplier-defined commercial grouping of articles identified by the Supplier's group code across its Price Lists, used to assign pricing rules such as a Customer Discount. Each article entry belongs to at most one such group within a Price List Version. It is not a general product classification.

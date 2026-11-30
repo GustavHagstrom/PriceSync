@@ -1,7 +1,7 @@
 # Decision map: issue #13 — Agreements
 
 Source: [issue #13](https://github.com/GustavHagstrom/PriceSync/issues/13).
-Status: all tickets resolved; planning complete on 2026-10-25. No implementation. The relationship-wide activation decision supersedes the earlier per-list agreement selection design. The GitHub issue body has not yet been updated to reflect the refined scope.
+This map records the decisions reached during planning, which concluded on 2026-10-25. The current domain rules are maintained in [Agreements](Domain/agreements.md), [Price Publication](Domain/price-publication.md), and [Customer Pricing](Domain/customer-pricing.md).
 
 ## Established scope
 
@@ -65,7 +65,7 @@ Which exact list references, discount values/group identities and rounding seman
 
 ### Answer
 
-Resolved on 2026-10-24. List-scoped general discounts and Agreement-wide non-stacking group overrides are established. Issue #13 has been read; Agreements and Price Publication currently have no implemented commercial contracts.
+Resolved on 2026-10-24. List-scoped general discounts and Agreement-wide group overrides are established. See [Agreements](Domain/agreements.md) for the current commercial terms and publication rules.
 
 - General and Supplier Price Group discounts must be between 0 and 100 percent inclusive. Zero leaves the List Price unchanged; 100 percent yields zero. Negative discounts (markups) and discounts above 100 percent are rejected.
 - Both discount types allow at most one decimal place in the percentage value (for example, `12.5%`). Values requiring greater precision are rejected rather than rounded silently.
@@ -93,7 +93,7 @@ How should the agreed behavior be delivered through module-owned contracts/endpo
 
 ### Answer
 
-Resolved on 2026-10-25. Planning only; no production implementation.
+Resolved on 2026-10-25.
 
 Delivery design: [contracts, persistence, concurrency, slices and acceptance checks](agreement-delivery-plan-issue-13.md). This asset completes concrete technical choices against existing repository patterns; the business decisions are recorded below.
 
@@ -135,4 +135,4 @@ Resolved on 2026-10-24. Raised during #3. Real agreements name net price lists a
 
 ## Beyond the frontier
 
-The agreed scope now has an implementation-ready path in the #4 delivery design. No unresolved investigation tickets remain. Stop here: implementation, GitHub issue updates and creation of implementation issues are separate work. Tentative product choices recorded above remain explicit usage-validation points rather than blockers to planning.
+The #4 delivery design records the outcome of the investigation. [PR #58](https://github.com/GustavHagstrom/PriceSync/pull/58) lists the implementation issues #59–65. The tentative product choices recorded above remain points to validate through usage.
